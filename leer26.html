@@ -1,0 +1,355 @@
+                       import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  Sparkles, 
+  Trophy, 
+  Settings, 
+  ArrowRight, 
+  Star, 
+  Volume2, 
+  RefreshCcw,
+  CheckCircle2,
+  XCircle
+} from 'lucide-react';
+
+/**
+ * CONFIGURACIÓN DEL JUEGO
+ * Representa la base de datos de niveles que se cargaría desde un archivo JSON o API.
+ */
+const LEVELS = [
+  { 
+    id: 1, 
+    type: 'phonetics',
+    name: 'Isla de los Sonidos', 
+    target: 'GATO', 
+    scrambled: ['A', 'G', 'O', 'T'],
+    image: '🐱',
+    color: 'bg-blue-100',
+    accent: 'text-blue-500'
+  },
+  { 
+    id: 2, 
+    type: 'phonetics',
+    name: 'Valle Soleado', 
+    target: 'SOL', 
+    scrambled: ['L', 'S', 'O'],
+    image: '☀️',
+    color: 'bg-yellow-50',
+    accent: 'text-yellow-600'
+  },
+  { 
+    id: 3, 
+    type: 'syllables',
+    name: 'Puente de Sílabas', 
+    target: 'MESA', 
+    scrambled: ['SA', 'ME'],
+    image: '🪑',
+    color: 'bg-green-50',
+    accent: 'text-green-600'
+  },
+  { 
+    id: 4, 
+    type: 'phonetics',
+    name: 'Bosque de Frutas', 
+    target: 'PERA', 
+    scrambled: ['R', 'P', 'E', 'A'],
+    image: '🍐',
+    color: 'bg-red-50',
+    accent: 'text-red-500'
+  }
+];
+
+/**
+ * COMPONENTE PRINCIPAL: App
+ * Contiene toda la lógica de estado, renderizado y animaciones.
+ */
+const App = () => {
+  // --- Estados Globales ---
+  const [currentLevelIdx, setCurrentLevelIdx] = useState(0);
+  const [placedLetters, setPlacedLetters] = useState([]);
+  const [availableLetters, setAvailableLetters] = useState([]);
+  const [stars, setStars] = useState(0);
+  const [showReward, setShowReward] = useState(false);
+  const [isDyslexicMode, setIsDyslexicMode] = useState(false);
+  
+  // --- Estados de Milo (Mascota) ---
+  const [miloMood, setMiloMood] = useState('normal'); // normal, happy, thinking
+  const [miloText, setMiloText] = useState("¡Hola! Soy Milo. ¡Vamos a jugar!");
+
+  const currentLevel = LEVELS[currentLevelIdx];
+
+  /**
+   * Inicializa el nivel actual
+   */
+  const initLevel = useCallback(() => {
+    setAvailableLetters([...currentLevel.scrambled]);
+    setPlacedLetters(new Array(currentLevel.target.length).fill(null));
+    setMiloMood('normal');
+    setMiloText(`¿Podemos escribir ${currentLevel.target}?`);
+  }, [currentLevel]);
+
+  useEffect(() => {
+    initLevel();
+  }, [initLevel]);
+
+  /**
+   * Lógica de Interacción: Click en una letra disponible
+   */
+  const handleLetterClick = (letter, index) => {
+    const firstEmptyIndex = placedLetters.indexOf(null);
+    if (firstEmptyIndex !== -1) {
+      const newPlaced = [...placedLetters];
+      newPlaced[firstEmptyIndex] = letter;
+      setPlacedLetters(newPlaced);
+
+      const newAvailable = [...availableLetters];
+      newAvailable.splice(index, 1);
+      setAvailableLetters(newAvailable);
+
+      // Feedback visual y auditivo (simulado)
+      if (miloMood !== 'happy') setMiloMood('normal');
+      
+      // Verificar si se ha completado la palabra
+      const isComplete = !newPlaced.includes(null);
+      if (isComplete) {
+        const result = newPlaced.join('');
+        if (result === currentLevel.target) {
+          handleSuccess();
+        } else {
+          handleError();
+        }
+      }
+    }
+  };
+
+  /**
+   * Resetea el intento actual
+   */
+  const resetAttempt = () => {
+    initLevel();
+  };
+
+  const handleSuccess = () => {
+    setMiloMood('happy');
+    setMiloText("¡Guau! ¡Lo has hecho perfecto!");
+    setStars(s => s + 5);
+    setTimeout(() => setShowReward(true), 600);
+  };
+
+  const handleError = () => {
+    setMiloMood('thinking');
+    setMiloText("¡Casi! Revisa el orden de las letras.");
+    // Vibración suave para feedback de error (si el navegador lo soporta)
+    if (navigator.vibrate) navigator.vibrate(100);
+  };
+
+  const nextLevel = () => {
+    setShowReward(false);
+    const nextIdx = (currentLevelIdx + 1) % LEVELS.length;
+    setCurrentLevelIdx(nextIdx);
+  };
+
+  return (
+    <div className={`min-h-screen flex flex-col ${currentLevel.color} transition-colors duration-700 p-4 font-sans select-none ${isDyslexicMode ? 'dyslexic-font' : 'rounded-font'}`}>
+      
+      {/* CABECERA (Header) */}
+      <header className="flex justify-between items-center bg-white/90 backdrop-blur-sm rounded-3xl p-4 shadow-lg mb-6 border-b-4 border-black/5">
+        <div className="flex items-center gap-3">
+          <div className="bg-gradient-to-br from-yellow-300 to-orange-400 p-2 rounded-full shadow-md animate-pulse">
+            <Star className="text-white fill-current" size={24} />
+          </div>
+          <span className="text-3xl font-black text-gray-800">{stars}</span>
+        </div>
+        
+        <div className="flex gap-3">
+          <button 
+            onClick={() => setIsDyslexicMode(!isDyslexicMode)}
+            className={`px-4 py-2 rounded-2xl text-sm font-bold border-b-4 transition-all active:translate-y-1 active:border-b-0 ${
+              isDyslexicMode 
+              ? 'bg-indigo-600 text-white border-indigo-800' 
+              : 'bg-white text-indigo-600 border-indigo-200'
+            }`}
+          >
+            {isDyslexicMode ? 'ABC ESTÁNDAR' : 'MODO DISLEXIA'}
+          </button>
+          <button className="p-3 bg-white rounded-2xl border-b-4 border-gray-200 text-gray-400 hover:text-gray-600 active:border-b-0 active:translate-y-1">
+            <Settings size={24} />
+          </button>
+        </div>
+      </header>
+
+      {/* ÁREA DE JUEGO (Main) */}
+      <main className="flex-1 flex flex-col items-center justify-center max-w-2xl mx-auto w-full">
+        
+        {/* Mapa de Progreso Visual */}
+        <div className="flex gap-4 mb-10 bg-white/30 p-4 rounded-full">
+          {LEVELS.map((level, idx) => (
+            <div 
+              key={level.id}
+              className={`h-4 w-4 sm:w-16 rounded-full transition-all duration-700 ${
+                idx <= currentLevelIdx 
+                ? 'bg-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.8)] scale-110' 
+                : 'bg-gray-300'
+              }`}
+            />
+          ))}
+        </div>
+
+        {/* Ilustración del Nivel */}
+        <div className="relative group mb-8">
+          <div className="absolute inset-0 bg-white rounded-full blur-3xl opacity-50 group-hover:opacity-80 transition-opacity"></div>
+          <div className="text-9xl relative z-10 animate-bounce-slow transform hover:scale-110 transition-transform cursor-pointer">
+            {currentLevel.image}
+          </div>
+        </div>
+
+        {/* Zona de Construcción de Palabras */}
+        <div className="flex flex-wrap justify-center gap-3 mb-12">
+          {placedLetters.map((char, i) => (
+            <div 
+              key={i}
+              className={`
+                w-16 h-20 sm:w-20 sm:h-24 rounded-3xl border-b-8 flex items-center justify-center text-4xl sm:text-5xl font-black shadow-2xl transition-all duration-300
+                ${char 
+                  ? 'bg-white border-indigo-400 text-indigo-600 scale-100' 
+                  : 'bg-white/40 border-gray-200 text-transparent scale-95'}
+              `}
+            >
+              {char}
+            </div>
+          ))}
+        </div>
+
+        {/* Letras Disponibles para Arrastrar/Click */}
+        <div className="flex flex-wrap justify-center gap-4 px-2">
+          {availableLetters.map((char, i) => (
+            <button
+              key={`${char}-${i}`}
+              onClick={() => handleLetterClick(char, i)}
+              className="
+                group relative w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-3xl shadow-xl border-b-8 border-indigo-100 
+                active:border-b-0 active:translate-y-2 flex items-center justify-center text-3xl sm:text-4xl font-bold text-indigo-500 
+                hover:bg-indigo-50 transition-all hover:-translate-y-1
+              "
+            >
+              <div className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <Sparkles size={20} className="text-yellow-400" />
+              </div>
+              {char}
+            </button>
+          ))}
+          
+          {/* Botón de Reiniciar Intento */}
+          {placedLetters.some(l => l !== null) && !showReward && (
+            <button 
+              onClick={resetAttempt}
+              className="w-16 h-16 sm:w-20 sm:h-20 bg-red-100 rounded-3xl shadow-xl border-b-8 border-red-200 flex items-center justify-center text-red-500 hover:bg-red-200 transition-all active:border-b-0 active:translate-y-2"
+            >
+              <RefreshCcw size={32} />
+            </button>
+          )}
+        </div>
+      </main>
+
+      {/* Milo: La Mascota Guía */}
+      <div className="fixed bottom-6 left-6 flex items-end gap-4 pointer-events-none">
+        <div className="relative bg-white p-5 rounded-[32px] rounded-bl-none shadow-2xl border-4 border-indigo-50 max-w-[220px] mb-10 pointer-events-auto">
+          <p className={`text-base font-bold text-gray-700 leading-tight ${isDyslexicMode ? 'tracking-wider' : ''}`}>
+            {miloText}
+          </p>
+          <div className="absolute -bottom-4 left-0 w-8 h-8 bg-white border-l-4 border-b-4 border-indigo-50 transform rotate-45" />
+        </div>
+        
+        <div className="relative w-28 h-28 bg-gradient-to-tr from-orange-100 to-white rounded-full flex items-center justify-center shadow-2xl border-4 border-white overflow-hidden pointer-events-auto cursor-pointer transition-transform hover:rotate-6 active:scale-95">
+          <span className="text-6xl select-none">
+            {miloMood === 'happy' ? '😸' : miloMood === 'thinking' ? '😿' : '🐱'}
+          </span>
+          {miloMood === 'happy' && (
+             <div className="absolute inset-0 bg-yellow-400/20 animate-pulse" />
+          )}
+        </div>
+      </div>
+
+      {/* Modal de Recompensa (Subida de Nivel) */}
+      {showReward && (
+        <div className="fixed inset-0 bg-indigo-950/90 backdrop-blur-lg flex items-center justify-center p-6 z-50">
+          <div className="bg-white rounded-[50px] p-10 w-full max-w-md text-center shadow-[0_0_50px_rgba(255,255,255,0.2)] transform animate-pop-in border-8 border-yellow-400/30">
+            <div className="w-32 h-32 bg-gradient-to-b from-yellow-300 to-orange-400 rounded-full flex items-center justify-center mx-auto mb-6 shadow-2xl">
+              <Trophy className="text-white" size={64} />
+            </div>
+            
+            <h2 className="text-4xl font-black text-gray-900 mb-2">¡LO LOGRASTE!</h2>
+            <p className="text-xl text-gray-500 mb-8 font-bold">¡Has ganado 5 estrellas mágicas!</p>
+            
+            <div className="flex justify-center gap-4 mb-10">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="animate-bounce" style={{ animationDelay: `${i*0.15}s` }}>
+                  <Star className="text-yellow-400 fill-current drop-shadow-lg" size={48} />
+                </div>
+              ))}
+            </div>
+
+            <button 
+              onClick={nextLevel}
+              className="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-black py-5 rounded-[28px] shadow-xl shadow-indigo-300 transition-all flex items-center justify-center gap-3 active:scale-95 group text-2xl border-b-8 border-indigo-800"
+            >
+              SIGUIENTE MISIÓN
+              <ArrowRight className="group-hover:translate-x-2 transition-transform" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Estilos CSS Globales y Animaciones */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;700&family=Lexend:wght@400;900&display=swap');
+        
+        :root {
+          --primary-font: 'Quicksand', sans-serif;
+          --dyslexic-font: 'Lexend', sans-serif;
+        }
+
+        body {
+          margin: 0;
+          overflow: hidden;
+          background: #f0f4f8;
+        }
+
+        .rounded-font {
+          font-family: var(--primary-font);
+        }
+
+        .dyslexic-font {
+          font-family: var(--dyslexic-font);
+        }
+
+        /* Animación de entrada de Modal */
+        @keyframes pop-in {
+          0% { transform: scale(0.5); opacity: 0; }
+          70% { transform: scale(1.1); }
+          100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-pop-in {
+          animation: pop-in 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Flotación suave */
+        @keyframes bounce-slow {
+          0%, 100% { transform: translateY(-8%); }
+          50% { transform: translateY(0); }
+        }
+
+        .animate-bounce-slow {
+          animation: bounce-slow 4s ease-in-out infinite;
+        }
+
+        /* Prevenir zoom en móviles al hacer doble tap */
+        * {
+          touch-action: manipulation;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default App;                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
